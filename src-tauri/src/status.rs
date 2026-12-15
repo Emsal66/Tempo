@@ -23,6 +23,7 @@ use tauri_specta::Event as _;
 use crate::error::AppError;
 use crate::events::StatusChanged;
 use crate::state::{AppState, lock};
+use crate::tray;
 
 /// No snapshot for this long although the publisher runs every 60 s means
 /// the machine slept.
@@ -90,8 +91,9 @@ pub async fn build_snapshot(app: &AppHandle) -> Result<StatusSnapshot, AppError>
     })
 }
 
-/// Pushes `snap` to the UI (`StatusChanged`).
+/// Applies `snap` to the tray, then pushes it to the UI (`StatusChanged`).
 pub async fn announce(app: &AppHandle, snap: &StatusSnapshot) {
+    tray::refresh(app, snap).await;
     if let Err(e) = StatusChanged(snap.clone()).emit(app) {
         log::warn!("durum olayı gönderilemedi: {e}");
     }

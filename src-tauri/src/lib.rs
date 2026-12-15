@@ -12,6 +12,7 @@ pub mod logging;
 pub mod runtime;
 pub mod state;
 pub mod status;
+pub mod tray;
 pub mod vault_rt;
 pub mod win;
 pub mod window;
@@ -158,6 +159,11 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         tester,
         runtime_parts,
     ));
+    // The tray exists before the first publish. A tray failure is logged,
+    // not fatal: the window and the background runtime still work.
+    if let Err(e) = tray::init(app.handle()) {
+        log::error!("tepsi simgesi oluşturulamadı: {e}");
+    }
     let handles = runtime::start(app.handle(), scheduler, runtime_inputs);
     app.manage(handles);
 
