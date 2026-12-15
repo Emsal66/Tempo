@@ -16,6 +16,7 @@
 mod crypto;
 mod providers;
 mod store;
+mod testers;
 
 use std::sync::Arc;
 
@@ -32,6 +33,10 @@ use crate::state::VaultStatus;
 #[cfg(not(windows))]
 pub use providers::FileKeyProvider;
 pub use providers::{KEYRING_SERVICE, KEYRING_USER, KeyringKeyProvider, MemKeyProvider};
+pub use testers::{
+    KnownProvider, ProviderEndpoints, ProviderTester, SecretTestResult, TEST_TIMEOUT,
+    detect_provider,
+};
 
 /// Maximum secret name length in characters.
 pub const MAX_NAME_CHARS: usize = 64;
@@ -230,6 +235,26 @@ impl Vault {
             .await?
             .ok_or(VaultError::NotFound)?;
         self.decrypt_row(&row).await
+    }
+
+    /// Re-tests a saved key against its provider (D-17 "Test et").
+    ///
+    /// Decrypts inside core, runs the test, drops the plaintext and returns
+    /// ONLY the [`SecretTestResult`]; the value never leaves core.
+    pub async fn test_saved(
+        &self,
+        id: &str,
+        tester: &ProviderTester,
+    ) -> Result<SecretTestResult, VaultError> {
+        self.require_unlocked()?;
+        let row = store::find_by_id(&self.pool, id)
+            .await?
+            .ok_or(VaultError::NotFound)?;
+        let value = self.decrypt_row(&row).await?;
+        let result = tester.test(&value).await;
+        drop(value);
+        tracing::debug!(id = %row.id, name = %row.name, "kayıtlı anahtar test edildi");
+        Ok(result)
     }
 
     /// Wipes every secret, the KCV and the provider's key, then generates a

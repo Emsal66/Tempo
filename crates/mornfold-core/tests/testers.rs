@@ -6,7 +6,7 @@
 //! a real credential to secret scanners.
 
 use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use mornfold_core::clock::{Clock, FakeClock};
@@ -52,7 +52,42 @@ fn slack_key() -> String {
 }
 const UNKNOWN: &str = "ornek-anahtar-1234567890a1b2";
 
+#[derive(Clone, Default)]
+struct Capture(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Capture {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+static CAPTURE: OnceLock<Capture> = OnceLock::new();
+
+/// Installs ONE global TRACE subscriber capturing every log line of this
+/// test binary. A global (not `set_default`) subscriber is used because
+/// tracing's per-callsite interest cache races with thread-scoped
+/// dispatchers when tests run in parallel. Called (via [`endpoints`])
+/// before any tester runs, so the leak test sees the logs of ALL tests.
+fn capture() -> &'static Capture {
+    CAPTURE.get_or_init(|| {
+        let capture = Capture::default();
+        let writer = capture.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).expect("global subscriber");
+        capture
+    })
+}
+
 fn endpoints(base: &str) -> ProviderEndpoints {
+    capture();
     ProviderEndpoints {
         anthropic: base.to_string(),
         gemini: base.to_string(),
@@ -134,9 +169,18 @@ async fn testers_anthropic() {
             .and(header("anthropic-version", "2023-06-01"))
     };
     let p = KnownProvider::Anthropic;
-    assert_eq!(run_status(&k, mock, 200).await, SecretTestResult::Valid { provider: p });
-    assert_eq!(run_status(&k, mock, 401).await, SecretTestResult::Invalid { provider: p });
-    assert_eq!(run_status(&k, mock, 403).await, SecretTestResult::Invalid { provider: p });
+    assert_eq!(
+        run_status(&k, mock, 200).await,
+        SecretTestResult::Valid { provider: p }
+    );
+    assert_eq!(
+        run_status(&k, mock, 401).await,
+        SecretTestResult::Invalid { provider: p }
+    );
+    assert_eq!(
+        run_status(&k, mock, 403).await,
+        SecretTestResult::Invalid { provider: p }
+    );
 }
 
 #[tokio::test]
@@ -149,8 +193,14 @@ async fn testers_openai() {
                 .and(header("authorization", auth.as_str()))
         };
         let p = KnownProvider::OpenAi;
-        assert_eq!(run_status(&k, mock, 200).await, SecretTestResult::Valid { provider: p });
-        assert_eq!(run_status(&k, mock, 401).await, SecretTestResult::Invalid { provider: p });
+        assert_eq!(
+            run_status(&k, mock, 200).await,
+            SecretTestResult::Valid { provider: p }
+        );
+        assert_eq!(
+            run_status(&k, mock, 401).await,
+            SecretTestResult::Invalid { provider: p }
+        );
     }
 }
 
@@ -164,7 +214,10 @@ async fn testers_gemini() {
             .and(query_param_is_missing("key"))
     };
     let p = KnownProvider::Gemini;
-    assert_eq!(run_status(&k, mock, 200).await, SecretTestResult::Valid { provider: p });
+    assert_eq!(
+        run_status(&k, mock, 200).await,
+        SecretTestResult::Valid { provider: p }
+    );
     for status in [400, 401, 403] {
         assert_eq!(
             run_status(&k, mock, status).await,
@@ -196,8 +249,14 @@ async fn testers_openrouter() {
             .and(header("authorization", auth.as_str()))
     };
     let p = KnownProvider::OpenRouter;
-    assert_eq!(run_status(&k, mock, 200).await, SecretTestResult::Valid { provider: p });
-    assert_eq!(run_status(&k, mock, 401).await, SecretTestResult::Invalid { provider: p });
+    assert_eq!(
+        run_status(&k, mock, 200).await,
+        SecretTestResult::Valid { provider: p }
+    );
+    assert_eq!(
+        run_status(&k, mock, 401).await,
+        SecretTestResult::Invalid { provider: p }
+    );
 }
 
 #[tokio::test]
@@ -212,8 +271,14 @@ async fn testers_github() {
                 .and(header("x-github-api-version", "2022-11-28"))
         };
         let p = KnownProvider::GitHub;
-        assert_eq!(run_status(&k, mock, 200).await, SecretTestResult::Valid { provider: p });
-        assert_eq!(run_status(&k, mock, 401).await, SecretTestResult::Invalid { provider: p });
+        assert_eq!(
+            run_status(&k, mock, 200).await,
+            SecretTestResult::Valid { provider: p }
+        );
+        assert_eq!(
+            run_status(&k, mock, 401).await,
+            SecretTestResult::Invalid { provider: p }
+        );
     }
 }
 
@@ -227,27 +292,48 @@ async fn testers_slack() {
             .and(header("authorization", auth.as_str()))
     };
     let p = KnownProvider::Slack;
-    let json = |body: &str| ResponseTemplate::new(200).set_body_raw(body.to_string(), "application/json");
+    let json =
+        |body: &str| ResponseTemplate::new(200).set_body_raw(body.to_string(), "application/json");
 
     assert_eq!(
         run(&k, mock(), json(r#"{"ok":true,"team":"x"}"#)).await,
         SecretTestResult::Valid { provider: p }
     );
-    for err in ["invalid_auth", "not_authed", "account_inactive", "token_revoked", "token_expired"] {
+    for err in [
+        "invalid_auth",
+        "not_authed",
+        "account_inactive",
+        "token_revoked",
+        "token_expired",
+    ] {
         assert_eq!(
-            run(&k, mock(), json(&format!(r#"{{"ok":false,"error":"{err}"}}"#))).await,
+            run(
+                &k,
+                mock(),
+                json(&format!(r#"{{"ok":false,"error":"{err}"}}"#))
+            )
+            .await,
             SecretTestResult::Invalid { provider: p }
         );
     }
     assert_eq!(
         run(&k, mock(), json(r#"{"ok":false,"error":"ratelimited"}"#)).await,
-        SecretTestResult::Unreachable { provider: p, http_status: Some(200) }
+        SecretTestResult::Unreachable {
+            provider: p,
+            http_status: Some(200)
+        }
     );
     assert_eq!(
         run(&k, mock(), json("not json")).await,
-        SecretTestResult::Unreachable { provider: p, http_status: Some(200) }
+        SecretTestResult::Unreachable {
+            provider: p,
+            http_status: Some(200)
+        }
     );
-    assert_eq!(run_status(&k, mock, 401).await, SecretTestResult::Invalid { provider: p });
+    assert_eq!(
+        run_status(&k, mock, 401).await,
+        SecretTestResult::Invalid { provider: p }
+    );
 }
 
 #[tokio::test]
@@ -258,7 +344,10 @@ async fn testers_unreachable() {
     for status in [429u16, 503, 500, 302, 404] {
         assert_eq!(
             run_status(&k, mock, status).await,
-            SecretTestResult::Unreachable { provider: p, http_status: Some(status) }
+            SecretTestResult::Unreachable {
+                provider: p,
+                http_status: Some(status)
+            }
         );
     }
 
@@ -267,10 +356,14 @@ async fn testers_unreachable() {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         l.local_addr().unwrap().port()
     };
-    let tester = ProviderTester::with_endpoints(endpoints(&format!("http://127.0.0.1:{port}"))).unwrap();
+    let tester =
+        ProviderTester::with_endpoints(endpoints(&format!("http://127.0.0.1:{port}"))).unwrap();
     assert_eq!(
         tester.test(&SecretString::from(k.clone())).await,
-        SecretTestResult::Unreachable { provider: p, http_status: None }
+        SecretTestResult::Unreachable {
+            provider: p,
+            http_status: None
+        }
     );
 
     // Slow server beyond the (test-shortened) timeout.
@@ -287,7 +380,10 @@ async fn testers_unreachable() {
     let started = std::time::Instant::now();
     assert_eq!(
         tester.test(&SecretString::from(k)).await,
-        SecretTestResult::Unreachable { provider: p, http_status: None }
+        SecretTestResult::Unreachable {
+            provider: p,
+            http_status: None
+        }
     );
     assert!(started.elapsed() < Duration::from_secs(2));
 }
@@ -302,7 +398,10 @@ async fn testers_unknown_provider_no_request() {
         .await;
     let tester = ProviderTester::with_endpoints(endpoints(&server.uri())).unwrap();
     for v in [UNKNOWN, "sk-test-1234567890a1b2", "", "  \n"] {
-        assert_eq!(tester.test(&SecretString::from(v)).await, SecretTestResult::NotTestable);
+        assert_eq!(
+            tester.test(&SecretString::from(v)).await,
+            SecretTestResult::NotTestable
+        );
     }
     server.verify().await;
     assert!(server.received_requests().await.unwrap().is_empty());
@@ -321,7 +420,8 @@ async fn testers_no_redirect() {
     Mock::given(method("GET"))
         .and(path("/v1/models"))
         .respond_with(
-            ResponseTemplate::new(302).insert_header("location", format!("{}/v1/models", target.uri())),
+            ResponseTemplate::new(302)
+                .insert_header("location", format!("{}/v1/models", target.uri())),
         )
         .expect(1)
         .mount(&origin)
@@ -329,39 +429,27 @@ async fn testers_no_redirect() {
 
     let tester = ProviderTester::with_endpoints(endpoints(&origin.uri())).unwrap();
     let result = tester.test(&SecretString::from(anthropic_key())).await;
-    assert_ne!(result, SecretTestResult::Valid { provider: KnownProvider::Anthropic });
+    assert_ne!(
+        result,
+        SecretTestResult::Valid {
+            provider: KnownProvider::Anthropic
+        }
+    );
     assert_eq!(
         result,
-        SecretTestResult::Unreachable { provider: KnownProvider::Anthropic, http_status: Some(302) }
+        SecretTestResult::Unreachable {
+            provider: KnownProvider::Anthropic,
+            http_status: Some(302)
+        }
     );
     origin.verify().await;
     target.verify().await;
     assert!(target.received_requests().await.unwrap().is_empty());
 }
 
-#[derive(Clone, Default)]
-struct Capture(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Capture {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 #[tokio::test]
 async fn testers_result_never_contains_key() {
-    let capture = Capture::default();
-    let writer = capture.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_ansi(false)
-        .with_writer(move || writer.clone())
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let capture = capture();
 
     let keys = [
         anthropic_key(),
@@ -393,9 +481,15 @@ async fn testers_result_never_contains_key() {
 
     let logs = capture.0.lock().unwrap().clone();
     let text = String::from_utf8_lossy(&logs);
-    assert!(text.contains("provider"), "tester should log provider/status lines");
+    assert!(
+        text.contains("provider"),
+        "tester should log provider/status lines: {text}"
+    );
     for k in &keys {
-        assert!(!text.contains(k.as_str()), "a key leaked into tracing output");
+        assert!(
+            !text.contains(k.as_str()),
+            "a key leaked into tracing output"
+        );
     }
 }
 
@@ -412,7 +506,12 @@ async fn testers_trims_value() {
         .await;
     let tester = ProviderTester::with_endpoints(endpoints(&server.uri())).unwrap();
     let result = tester.test(&SecretString::from(format!("  {k}\n"))).await;
-    assert_eq!(result, SecretTestResult::Valid { provider: KnownProvider::Anthropic });
+    assert_eq!(
+        result,
+        SecretTestResult::Valid {
+            provider: KnownProvider::Anthropic
+        }
+    );
     server.verify().await;
 }
 
@@ -422,19 +521,34 @@ fn testers_with_endpoints_rejects_remote_http() {
     bad.github = "http://example.com".to_string();
     assert!(ProviderTester::with_endpoints(bad).is_err());
 
-    for base in ["http://example.com", "ftp://127.0.0.1", "not a url", "http://10.0.0.1:80", "http://127.0.0.2"] {
+    for base in [
+        "http://example.com",
+        "ftp://127.0.0.1",
+        "not a url",
+        "http://10.0.0.1:80",
+        "http://127.0.0.2",
+    ] {
         assert!(
             ProviderTester::with_endpoints(endpoints(base)).is_err(),
             "{base} must be rejected"
         );
         assert!(
-            ProviderTester::with_endpoints_and_timeout(endpoints(base), Duration::from_secs(1)).is_err(),
+            ProviderTester::with_endpoints_and_timeout(endpoints(base), Duration::from_secs(1))
+                .is_err(),
             "{base} must be rejected"
         );
     }
 
-    for base in ["http://127.0.0.1:4567", "http://localhost:4567", "http://[::1]:4567", "https://example.com"] {
-        assert!(ProviderTester::with_endpoints(endpoints(base)).is_ok(), "{base} should be allowed");
+    for base in [
+        "http://127.0.0.1:4567",
+        "http://localhost:4567",
+        "http://[::1]:4567",
+        "https://example.com",
+    ] {
+        assert!(
+            ProviderTester::with_endpoints(endpoints(base)).is_ok(),
+            "{base} should be allowed"
+        );
     }
 }
 
@@ -447,7 +561,14 @@ fn testers_production_endpoints_https() {
     assert_eq!(p.openai, "https://api.openai.com");
     assert_eq!(p.github, "https://api.github.com");
     assert_eq!(p.slack, "https://slack.com");
-    for v in [&p.anthropic, &p.gemini, &p.openrouter, &p.openai, &p.github, &p.slack] {
+    for v in [
+        &p.anthropic,
+        &p.gemini,
+        &p.openrouter,
+        &p.openai,
+        &p.github,
+        &p.slack,
+    ] {
         assert!(v.starts_with("https://"));
     }
     // The production constructor builds without touching the network.
@@ -470,8 +591,14 @@ fn testers_result_serialization_contract() {
         serde_json::to_value(SecretTestResult::NotTestable).unwrap(),
         serde_json::json!({"kind": "NotTestable"})
     );
-    assert_eq!(serde_json::to_value(KnownProvider::OpenAi).unwrap(), "openAi");
-    assert_eq!(serde_json::to_value(KnownProvider::GitHub).unwrap(), "gitHub");
+    assert_eq!(
+        serde_json::to_value(KnownProvider::OpenAi).unwrap(),
+        "openAi"
+    );
+    assert_eq!(
+        serde_json::to_value(KnownProvider::GitHub).unwrap(),
+        "gitHub"
+    );
 }
 
 #[tokio::test]
@@ -482,8 +609,14 @@ async fn vault_test_saved() {
     let vault = Vault::open(pool.clone(), provider.clone(), clock.clone()).await;
 
     let k = anthropic_key();
-    let saved = vault.set("anthropic", SecretString::from(k.as_str())).await.unwrap();
-    let unknown = vault.set("diger", SecretString::from(UNKNOWN)).await.unwrap();
+    let saved = vault
+        .set("anthropic", SecretString::from(k.as_str()))
+        .await
+        .unwrap();
+    let unknown = vault
+        .set("diger", SecretString::from(UNKNOWN))
+        .await
+        .unwrap();
 
     let server = MockServer::start().await;
     Mock::given(method("GET"))
@@ -497,7 +630,9 @@ async fn vault_test_saved() {
 
     assert_eq!(
         vault.test_saved(&saved.id, &tester).await.unwrap(),
-        SecretTestResult::Valid { provider: KnownProvider::Anthropic }
+        SecretTestResult::Valid {
+            provider: KnownProvider::Anthropic
+        }
     );
     assert!(matches!(
         vault.test_saved("yok-boyle-bir-id", &tester).await,

@@ -105,7 +105,6 @@ pub(crate) async fn find_by_name(
     .await?)
 }
 
-#[allow(dead_code)] // used by Vault::test_saved (Task 3)
 pub(crate) async fn find_by_id(
     pool: &SqlitePool,
     id: &str,
