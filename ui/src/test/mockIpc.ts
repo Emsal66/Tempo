@@ -50,5 +50,7 @@ export function renderWithQuery(ui: ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(createElement(StrictMode, null, createElement(QueryClientProvider, { client }, ui)));
+  return render(
+    createElement(StrictMode, null, createElement(QueryClientProvider, { client }, ui)),
+  );
 }
