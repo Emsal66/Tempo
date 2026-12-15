@@ -106,7 +106,10 @@ fn deeplink_rejects() {
         DeepLinkError::DuplicateQueryKey
     );
     assert_eq!(err("mornfold://act/update"), DeepLinkError::MissingToken);
-    assert_eq!(err("mornfold://act/mute?for=1h"), DeepLinkError::MissingToken);
+    assert_eq!(
+        err("mornfold://act/mute?for=1h"),
+        DeepLinkError::MissingToken
+    );
     assert_eq!(
         err("mornfold://act/update?n=not-a-ulid"),
         DeepLinkError::BadToken
@@ -122,7 +125,10 @@ fn deeplink_rejects() {
     );
 
     // Userinfo, port and fragment are never part of a Mornfold link.
-    assert_eq!(err("mornfold://u:p@open/settings"), DeepLinkError::Malformed);
+    assert_eq!(
+        err("mornfold://u:p@open/settings"),
+        DeepLinkError::Malformed
+    );
     assert_eq!(err("mornfold://u@open/settings"), DeepLinkError::Malformed);
     assert_eq!(err("mornfold://open:80/settings"), DeepLinkError::Malformed);
     assert_eq!(err("mornfold://open/settings#x"), DeepLinkError::Malformed);

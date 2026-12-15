@@ -9,8 +9,7 @@ use quick_xml::events::Event;
 
 /// A syntactically valid ULID. Not a secret.
 const ID: &str = "01JD8X5Q0Z8K3M4N5P6Q7R8S9T";
-const WAV: &str =
-    "file:///C:/Users/Test/AppData/Local/Mornfold/resources/sounds/mornfold-ping.wav";
+const WAV: &str = "file:///C:/Users/Test/AppData/Local/Mornfold/resources/sounds/mornfold-ping.wav";
 
 fn open(route: Route) -> DeepLink {
     DeepLink::Open {
@@ -132,7 +131,10 @@ fn toast_adversarial_title() {
     assert_eq!(xml.matches("<action ").count(), 2, "{xml}");
     assert!(xml.contains("&lt;/text&gt;"), "{xml}");
     assert!(!xml.contains("<b>"), "{xml}");
-    assert!(xml.contains("&amp;amp;"), "literal &amp; must be re-escaped: {xml}");
+    assert!(
+        xml.contains("&amp;amp;"),
+        "literal &amp; must be re-escaped: {xml}"
+    );
     // The quote in the label cannot close the attribute.
     assert!(!xml.contains(r#"activationType="foreground""#), "{xml}");
 
@@ -149,7 +151,10 @@ fn toast_adversarial_title() {
 fn toast_truncates_and_strips_controls() {
     let mut s = spec(ToastAudio::Default);
     s.title = "ş".repeat(200);
-    s.body = format!("zil\u{0007}sesi\r\nikinci\tsatır\u{0000}{}", "b".repeat(600));
+    s.body = format!(
+        "zil\u{0007}sesi\r\nikinci\tsatır\u{0000}{}",
+        "b".repeat(600)
+    );
     let xml = toast_xml(&s).unwrap();
     let (_names, texts) = parse_all(&xml);
 

@@ -1,0 +1,5 @@
+---
+source: crates/mornfold-core/tests/toast_xml.rs
+expression: xml
+---
+<toast launch="mornfold://open/settings?n=01JD8X5Q0Z8K3M4N5P6Q7R8S9T" activationType="protocol"><visual><binding template="ToastGeneric"><text>Mornfold</text><text>Test bildirimi</text></binding></visual><audio src="file:///C:/Users/Test/AppData/Local/Mornfold/resources/sounds/mornfold-ping.wav"/><actions><action content="Aç" activationType="protocol" arguments="mornfold://open/settings?n=01JD8X5Q0Z8K3M4N5P6Q7R8S9T"/><action content="Sessize al" activationType="protocol" arguments="mornfold://act/mute?n=01JD8X5Q0Z8K3M4N5P6Q7R8S9T&amp;for=1h"/></actions></toast>
