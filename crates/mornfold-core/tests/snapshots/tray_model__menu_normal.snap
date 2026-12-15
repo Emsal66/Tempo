@@ -1,0 +1,56 @@
+---
+source: crates/mornfold-core/tests/tray_model.rs
+expression: menu
+---
+[
+  {
+    "Item": {
+      "id": "open",
+      "label": "Aç",
+      "enabled": true
+    }
+  },
+  {
+    "Item": {
+      "id": "status",
+      "label": "son kontrol: 3 dk önce",
+      "enabled": false
+    }
+  },
+  {
+    "Submenu": {
+      "label": "Tümünü duraklat",
+      "items": [
+        {
+          "Item": {
+            "id": "pause_1h",
+            "label": "1 saat",
+            "enabled": true
+          }
+        },
+        {
+          "Item": {
+            "id": "pause_tomorrow",
+            "label": "Yarına kadar",
+            "enabled": true
+          }
+        },
+        {
+          "Item": {
+            "id": "pause_indefinite",
+            "label": "Ben açana kadar",
+            "enabled": true
+          }
+        }
+      ]
+    }
+  },
+  "Separator",
+  {
+    "Item": {
+      "id": "quit",
+      "label": "Çık",
+      "enabled": true
+    }
+  }
+]
