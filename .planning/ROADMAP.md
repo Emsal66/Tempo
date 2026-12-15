@@ -49,11 +49,11 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 01-05-PLAN.md — Core scheduler with sleep catch-up, gap detection, crash isolation + pause durations
-- [ ] 01-06-PLAN.md — Core envelope-encrypted vault (AES-GCM, KCV, providers) + masking/redaction + canary test + D-17 provider key testers (reqwest, wiremock)
-- [ ] 01-07-PLAN.md — Core toast XML builder, mornfold:// allowlist, single-use action tokens, sound policy
-- [ ] 01-08-PLAN.md — Core i18n catalog over tr.json, relative-time labels, tray model (menu/tooltip/icon)
-- [ ] 01-09-PLAN.md — Tauri shell skeleton: config (Mica, NSIS, scheme, CSP), single instance, close-to-tray, autostart, bindings
+- [x] 01-05-PLAN.md — Core scheduler with sleep catch-up, gap detection, crash isolation + pause durations
+- [x] 01-06-PLAN.md — Core envelope-encrypted vault (AES-GCM, KCV, providers) + masking/redaction + canary test + D-17 provider key testers (reqwest, wiremock)
+- [x] 01-07-PLAN.md — Core toast XML builder, mornfold:// allowlist, single-use action tokens, sound policy
+- [x] 01-08-PLAN.md — Core i18n catalog over tr.json, relative-time labels, tray model (menu/tooltip/icon)
+- [x] 01-09-PLAN.md — Tauri shell skeleton: config (Mica, NSIS, scheme, CSP), single instance, close-to-tray, autostart, bindings
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -211,7 +211,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Windows Kabuğu ve Platform Altyapısı | 3/19 | In Progress|  |
+| 1. Windows Kabuğu ve Platform Altyapısı | 8/19 | In Progress|  |
 | 2. Tasarım Sistemi ve Kart Kütüphanesi | 0/TBD | Not started | - |
 | 3. Bağlantı Altyapısı, Bildirim Hattı ve API Kartları | 0/TBD | Not started | - |
 | 4. Google Bağlayıcısı ve Günün Özeti Ana Ekranı | 0/TBD | Not started | - |
