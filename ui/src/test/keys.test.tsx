@@ -73,7 +73,10 @@ function fillForm(name: string, value: string) {
 }
 
 function cacheDump(client: QueryClient): string {
-  const queries = client.getQueryCache().getAll().map((q) => [q.queryKey, q.state]);
+  const queries = client
+    .getQueryCache()
+    .getAll()
+    .map((q) => [q.queryKey, q.state]);
   const mutations = client
     .getMutationCache()
     .getAll()
@@ -246,9 +249,7 @@ describe("Ayarlar → Anahtarlar", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Sil" }));
     await waitFor(() => expect(callsOf("secrets_delete")).toHaveLength(1));
     expect(callsOf("secrets_delete")[0].args).toEqual({ id: SAVED.id });
-    await waitFor(() =>
-      expect(callsOf("secrets_list").length).toBeGreaterThan(listCallsBefore),
-    );
+    await waitFor(() => expect(callsOf("secrets_list").length).toBeGreaterThan(listCallsBefore));
     expect(await screen.findByText("Henüz kayıtlı anahtar yok.")).toBeTruthy();
     expect(await screen.findByText("Anahtar silindi")).toBeTruthy();
   });
@@ -309,7 +310,9 @@ describe("Ayarlar → Anahtarlar", () => {
 
   it("shows the unavailable banner without a reset action", async () => {
     renderKeys({ vault_status: () => "Unavailable" });
-    expect(await screen.findByText("Windows Kimlik Bilgisi Yöneticisi'ne ulaşılamadı.")).toBeTruthy();
+    expect(
+      await screen.findByText("Windows Kimlik Bilgisi Yöneticisi'ne ulaşılamadı."),
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kasayı sıfırla" })).toBeNull();
   });
 });

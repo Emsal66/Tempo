@@ -18,6 +18,8 @@ const defaults: Record<string, IpcHandler> = {
   autostart_get: () => false,
   autostart_set: (args) => args.enabled,
   open_log_dir: () => null,
+  vault_status: () => "Unlocked",
+  secrets_list: () => [],
   "plugin:window|is_maximized": () => false,
 };
 

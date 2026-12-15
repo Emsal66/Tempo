@@ -57,7 +57,13 @@ describe("bindings contract (SHELL-07)", () => {
   });
 
   it("returns only metadata, test results or vault status from secrets/vault commands", () => {
-    const allowed = new Set(["SecretMeta", "SecretMeta[]", "null", "SecretTestResult", "VaultStatus"]);
+    const allowed = new Set([
+      "SecretMeta",
+      "SecretMeta[]",
+      "null",
+      "SecretTestResult",
+      "VaultStatus",
+    ]);
     const offenders = commands
       .filter((c) => /^(secrets|vault)/.test(c.name))
       .filter((c) => !allowed.has(c.returns))
@@ -94,7 +100,9 @@ describe("bindings contract (SHELL-07)", () => {
       .join("\n");
     expect(rest).not.toMatch(/\bvalue\b/);
 
-    const types = stripComments(source.split("/* Types */")[1]?.split("/* Tauri Specta runtime */")[0] ?? "");
+    const types = stripComments(
+      source.split("/* Types */")[1]?.split("/* Tauri Specta runtime */")[0] ?? "",
+    );
     expect(types).not.toMatch(/\bvalue\b/);
   });
 });

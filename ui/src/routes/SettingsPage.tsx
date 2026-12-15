@@ -2,14 +2,16 @@ import { type ComponentType, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { type SettingsSection, useNav } from "../state/nav";
 import { GeneralSection } from "./settings/GeneralSection";
+import { KeysSection } from "./settings/KeysSection";
 
 /**
  * Sections in display order. Each is wrapped in an element whose `id` is its key so
- * `useNav().goTo("settings", key)` can scroll it into view. Plans 01-12 (keys),
- * 01-15 (notifications) and 01-17 (updates) add their sections here.
+ * `useNav().goTo("settings", key)` can scroll it into view. Plans 01-15 (notifications) and
+ * 01-17 (updates) add their sections here.
  */
 const SECTIONS: { key: SettingsSection; Component: ComponentType }[] = [
   { key: "general", Component: GeneralSection },
+  { key: "keys", Component: KeysSection },
 ];
 
 /** Ayarlar: heading plus a vertical stack of sections. */
