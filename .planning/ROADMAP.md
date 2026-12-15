@@ -66,7 +66,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 01-13-PLAN.md — Tray + background runtime: scheduler (initial kick), power resume, pause menu, safe shutdown, live Durum
+- [x] 01-13-PLAN.md — Tray + background runtime: scheduler (initial kick), power resume, pause menu, safe shutdown, live Durum
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -211,7 +211,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Windows Kabuğu ve Platform Altyapısı | 11/19 | In Progress|  |
+| 1. Windows Kabuğu ve Platform Altyapısı | 12/19 | In Progress|  |
 | 2. Tasarım Sistemi ve Kart Kütüphanesi | 0/TBD | Not started | - |
 | 3. Bağlantı Altyapısı, Bildirim Hattı ve API Kartları | 0/TBD | Not started | - |
 | 4. Google Bağlayıcısı ve Günün Özeti Ana Ekranı | 0/TBD | Not started | - |
