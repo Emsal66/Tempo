@@ -74,7 +74,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 01-15-PLAN.md — Bildirimler UI + toast navigation handling (warm/cold)
+- [x] 01-15-PLAN.md — Bildirimler UI + toast navigation handling (warm/cold)
 - [ ] 01-16-PLAN.md — Signed updater: config gate, tag release workflow, non-blocking download-then-ask flow
 
 **Wave 8** *(blocked on Wave 7 completion)*
@@ -211,7 +211,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Windows Kabuğu ve Platform Altyapısı | 13/19 | In Progress|  |
+| 1. Windows Kabuğu ve Platform Altyapısı | 14/19 | In Progress|  |
 | 2. Tasarım Sistemi ve Kart Kütüphanesi | 0/TBD | Not started | - |
 | 3. Bağlantı Altyapısı, Bildirim Hattı ve API Kartları | 0/TBD | Not started | - |
 | 4. Google Bağlayıcısı ve Günün Özeti Ana Ekranı | 0/TBD | Not started | - |
