@@ -317,7 +317,11 @@ async fn panicking_job_is_failed_and_loop_survives() {
     assert_eq!(crash_run.status, RunStatus::Failed);
     assert_eq!(crash_run.error.as_deref(), Some("panic"));
     assert!(crash_run.finished_at_ms.is_some());
-    let hb = report.runs.iter().find(|r| r.job_id == "heartbeat").unwrap();
+    let hb = report
+        .runs
+        .iter()
+        .find(|r| r.job_id == "heartbeat")
+        .unwrap();
     assert_eq!(hb.status, RunStatus::Ok);
     assert_eq!(consecutive_failures(&pool, "crashy").await, 1);
     assert_eq!(consecutive_failures(&pool, "heartbeat").await, 0);
@@ -334,14 +338,18 @@ async fn panicking_job_is_failed_and_loop_survives() {
     );
     assert_eq!(consecutive_failures(&pool, "crashy").await, 2);
 
-    let last_status: String = sqlx::query_scalar("SELECT last_status FROM jobs WHERE id = 'crashy'")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
+    let last_status: String =
+        sqlx::query_scalar("SELECT last_status FROM jobs WHERE id = 'crashy'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
     assert_eq!(last_status, "Failed");
 }
 
-#[tokio::test(start_paused = true)]
+// Real time with a 1 s timeout instead of `start_paused`: with a paused
+// clock tokio auto-advances while sqlx waits on its SQLite worker thread,
+// which fires the pool's acquire timeout (PoolTimedOut) before any job runs.
+#[tokio::test]
 async fn timed_out_job() {
     let slow = custom("slow", 900, 1, true);
     let (pool, _clock, sched) = setup(vec![(slow, sleeping(3_600))], T0).await;
@@ -411,7 +419,11 @@ async fn paused_skips_pausable() {
         .unwrap();
     let report = sched.tick(TickCause::Timer).await.unwrap();
     let ids: Vec<&str> = report.runs.iter().map(|r| r.job_id.as_str()).collect();
-    assert_eq!(ids, vec!["heartbeat"], "heartbeat runs, demo_check is skipped");
+    assert_eq!(
+        ids,
+        vec!["heartbeat"],
+        "heartbeat runs, demo_check is skipped"
+    );
     assert!(!report.pause_expired);
     // The skipped job keeps its slot and runs as soon as the pause ends.
     assert_eq!(next_run_at(&pool, "demo_check").await, T0 + 15 * MIN);
