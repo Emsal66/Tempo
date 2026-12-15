@@ -3,8 +3,8 @@
 import { emit } from "@tauri-apps/api/event";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import bindingsSource from "../bindings.ts?raw";
 import type { JobRunView, StatusSnapshot } from "../bindings";
+import bindingsSource from "../bindings.ts?raw";
 import { useStatusEvents } from "../lib/events";
 import { StatusPage } from "../routes/StatusPage";
 import { callsOf, renderWithQuery, setupIpc } from "./mockIpc";
@@ -67,7 +67,10 @@ describe("Durum", () => {
         snapshot({
           lastResumeAtMs: now - 10 * MINUTE,
           lastCatchUpCount: 2,
-          recentRuns: [run("heartbeat", now - 10 * MINUTE, true), run("demo_check", now - 10 * MINUTE, true)],
+          recentRuns: [
+            run("heartbeat", now - 10 * MINUTE, true),
+            run("demo_check", now - 10 * MINUTE, true),
+          ],
         }),
     });
     renderWithQuery(<StatusPage />);

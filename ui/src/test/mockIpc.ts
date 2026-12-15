@@ -20,6 +20,18 @@ const defaults: Record<string, IpcHandler> = {
   open_log_dir: () => null,
   vault_status: () => "Unlocked",
   secrets_list: () => [],
+  status_get: () => ({
+    version: "0.1.0",
+    lastCheckAtMs: null,
+    lastResumeAtMs: null,
+    lastCatchUpCount: 0,
+    health: "Ok",
+    pause: null,
+    update: { kind: "Idle" },
+    vault: "Unlocked",
+    unread: 0,
+    recentRuns: [],
+  }),
   "plugin:window|is_maximized": () => false,
 };
 

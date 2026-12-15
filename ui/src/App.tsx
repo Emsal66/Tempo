@@ -2,6 +2,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect } from "react";
 import { commands } from "./bindings";
 import { TitleBar } from "./components/TitleBar";
+import { useStatusEvents } from "./lib/events";
 import { SettingsPage } from "./routes/SettingsPage";
 import { StatusPage } from "./routes/StatusPage";
 import { useNav } from "./state/nav";
@@ -28,6 +29,8 @@ function signalUiReady(): void {
 /** Temporary Phase 1 window (D-06): custom title bar over Mica, Durum and Ayarlar pages. */
 export default function App() {
   const page = useNav((state) => state.page);
+  // One app-wide StatusChanged subscription keeps the status query live (no polling).
+  useStatusEvents();
 
   // Tell the shell the first frame is ready so it can show the window without a flash (D-07).
   useEffect(() => {
