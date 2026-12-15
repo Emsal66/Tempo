@@ -3,18 +3,24 @@
 //! Everything security-sensitive lives here and is tested on Linux:
 //! - [`toast_xml`]: escaped toast XML (quick-xml writer, never string
 //!   formatting), protocol activation on the body and up to two buttons;
-//! - [`deeplink`]: the allowlisted `mornfold://` grammar.
+//! - [`deeplink`]: the allowlisted `mornfold://` grammar;
+//! - [`store`]: notification history and single-use action tokens;
+//! - [`sound`]: sound settings and the pure sound decision.
 //!
 //! The Windows shell implements [`Notifier`] by loading the XML into WinRT.
 
 pub mod deeplink;
+pub mod sound;
 pub mod spec;
+pub mod store;
 pub mod toast_xml;
 
 pub use deeplink::{
     ActAction, DeepLink, DeepLinkError, MAX_URL_LEN, MuteDuration, Route, parse as parse_deeplink,
 };
+pub use sound::{KNOWN_SOURCES, SoundPlan, SoundSettings, SoundStrategy};
 pub use spec::{ToastAudio, ToastButton, ToastSpec};
+pub use store::{Authorized, TOKEN_TTL_MS, TokenError};
 pub use toast_xml::{MAX_BODY_CHARS, MAX_BUTTONS, MAX_TITLE_CHARS, toast_xml};
 
 use crate::error::CoreError;

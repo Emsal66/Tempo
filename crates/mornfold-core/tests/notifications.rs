@@ -8,8 +8,8 @@ use mornfold_core::notify::sound::{
     self, KNOWN_SOURCES, SoundPlan, SoundSettings, SoundStrategy, apply_mute, decide, file_uri,
 };
 use mornfold_core::notify::store::{
-    self, Authorized, TOKEN_TTL_MS, TokenError, authorize, consume_token, mark_all_read,
-    mark_read, source_of, unread_count,
+    self, Authorized, TOKEN_TTL_MS, TokenError, authorize, consume_token, mark_all_read, mark_read,
+    source_of, unread_count,
 };
 use mornfold_core::notify::{ActAction, DeepLink, MuteDuration, Route, ToastAudio};
 use mornfold_core::settings;
@@ -265,7 +265,10 @@ fn sound_decide_matrix() {
         strategy: SoundStrategy::AppPlayback,
         ..SoundSettings::default()
     };
-    assert_eq!(decide(&b, "system", T0, WAV), plan(ToastAudio::Silent, true));
+    assert_eq!(
+        decide(&b, "system", T0, WAV),
+        plan(ToastAudio::Silent, true)
+    );
 
     // Global off, for both strategies.
     for strategy in [SoundStrategy::ToastAudio, SoundStrategy::AppPlayback] {
@@ -289,7 +292,10 @@ fn sound_decide_matrix() {
         decide(&per_source, "updates", T0, WAV),
         plan(ToastAudio::Silent, false)
     );
-    assert_eq!(decide(&per_source, "system", T0, WAV), plan(custom(), false));
+    assert_eq!(
+        decide(&per_source, "system", T0, WAV),
+        plan(custom(), false)
+    );
     // An explicit `true` plays.
     let explicit_on = SoundSettings {
         per_source: BTreeMap::from([("updates".to_owned(), true)]),
