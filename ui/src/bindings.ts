@@ -48,6 +48,22 @@ export const commands = {
 	pauseSet: (choice: PauseChoice) => typedError<StatusSnapshot, AppError>(__TAURI_INVOKE("pause_set", { choice })),
 	/**  Ends the pause ("Devam et"); a kick runs overdue pausable jobs once. */
 	pauseResume: () => typedError<StatusSnapshot, AppError>(__TAURI_INVOKE("pause_resume")),
+	/**  Sends the test notification ("Aç" + "Sessize al") and returns its id. */
+	notifyTest: () => typedError<string, AppError>(__TAURI_INVOKE("notify_test")),
+	/**  The current sound settings. */
+	soundSettingsGet: () => typedError<SoundSettings, AppError>(__TAURI_INVOKE("sound_settings_get")),
+	/**
+	 *  Saves sound settings. Per-source switches are accepted only for
+	 *  [`KNOWN_SOURCES`].
+	 */
+	soundSettingsSet: (settings: SoundSettings) => typedError<SoundSettings, AppError>(__TAURI_INVOKE("sound_settings_set", { settings })),
+	/**  Ends a "Sessize al" mute early. */
+	soundUnmute: () => typedError<SoundSettings, AppError>(__TAURI_INVOKE("sound_unmute")),
+	/**
+	 *  Marks every notification read (the Bildirimler section, plan 01-15) and
+	 *  returns how many changed.
+	 */
+	notificationsMarkAllRead: () => typedError<number, AppError>(__TAURI_INVOKE("notifications_mark_all_read")),
 };
 
 /** Events */
@@ -137,6 +153,24 @@ export type SecretTestResult =
  *  server error, unexpected status).
  */
 { kind: "Unreachable"; provider: KnownProvider; httpStatus: number | null };
+
+/**  Persisted sound settings (`settings::KEY_SOUND`). */
+export type SoundSettings = {
+	/**  Global sound switch. */
+	enabled?: boolean,
+	strategy?: SoundStrategy,
+	/**  Per-source switch; a missing source plays. */
+	perSource?: { [key in string]: boolean },
+	/**  Sounds are muted while `now < muted_until_ms`. */
+	mutedUntilMs?: number | null,
+};
+
+/**  How the Mornfold sound is played. */
+export type SoundStrategy = 
+/**  Strategy A: custom `<audio src>` in the toast XML. */
+"toastAudio" | 
+/**  Strategy B: silent toast, the app plays the WAV. */
+"appPlayback";
 
 /**
  *  A fresh status snapshot after every scheduler tick, pause change and the

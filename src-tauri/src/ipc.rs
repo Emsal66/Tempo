@@ -31,6 +31,11 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::status::status_get,
             commands::status::pause_set,
             commands::status::pause_resume,
+            commands::notify::notify_test,
+            commands::notify::sound_settings_get,
+            commands::notify::sound_settings_set,
+            commands::notify::sound_unmute,
+            commands::notify::notifications_mark_all_read,
         ])
         .events(tauri_specta::collect_events![events::StatusChanged])
         // Timestamps are i64 epoch milliseconds (< 2^53), so a JS number is

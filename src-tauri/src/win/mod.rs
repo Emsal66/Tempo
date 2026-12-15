@@ -3,3 +3,7 @@
 
 #[cfg(windows)]
 pub mod power;
+#[cfg(windows)]
+pub mod sound;
+#[cfg(windows)]
+pub mod toast;

@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 
 use tauri::{AppHandle, Manager};
 
+use crate::notifier;
 use crate::state::AppState;
 
 /// Label of the main window (matches tauri.conf.json).
@@ -38,6 +39,14 @@ pub fn show_and_focus(app: &AppHandle) {
     if let Err(e) = window.set_focus() {
         log::warn!("pencere odaklanamadı: {e}");
     }
+    // Showing the window counts as having seen the notifications (D-12):
+    // the tray unread dot clears. Called from sync callbacks, so only spawn.
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = notifier::mark_all_read_and_publish(handle).await {
+            log::warn!("bildirimler okundu işaretlenemedi: {e}");
+        }
+    });
 }
 
 /// Hides the main window without any notification (D-14).

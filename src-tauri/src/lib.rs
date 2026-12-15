@@ -9,6 +9,7 @@ pub mod error;
 pub mod events;
 pub mod ipc;
 pub mod logging;
+pub mod notifier;
 pub mod runtime;
 pub mod state;
 pub mod status;

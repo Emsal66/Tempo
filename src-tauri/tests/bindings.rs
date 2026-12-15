@@ -29,6 +29,11 @@ fn export_bindings() {
         "pauseResume",
         "statusChanged",
         "recentRuns",
+        "notifyTest",
+        "soundSettingsGet",
+        "soundSettingsSet",
+        "soundUnmute",
+        "notificationsMarkAllRead",
     ] {
         assert!(generated.contains(name), "bindings.ts is missing {name}");
     }
