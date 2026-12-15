@@ -1,1 +1,173 @@
-//! Mornfold desktop shell. `run()` and the modules arrive in plan 01-09 task 2.
+//! Mornfold desktop shell.
+//!
+//! A thin layer over `mornfold-core`: plugin wiring, window lifecycle and
+//! typed IPC. Business logic lives in core so it builds and tests on Linux.
+//! Later shell plans extend `run`/`setup` (vault 01-12, tray 01-13, toasts
+//! 01-14, updater 01-16).
+
+pub mod commands;
+pub mod error;
+pub mod ipc;
+pub mod state;
+pub mod window;
+
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use mornfold_core::clock::{Clock, SystemClock};
+use mornfold_core::startup::StartupArgs;
+use tauri::{App, Manager, RunEvent, Window, WindowEvent};
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
+use tauri_plugin_window_state::StateFlags;
+
+use crate::state::AppState;
+
+/// If the UI has not called `ui_ready` this long after start, show the window
+/// anyway so a broken frontend never leaves an invisible app (T-01-09-06).
+const UI_READY_FALLBACK: Duration = Duration::from_secs(3);
+
+/// Entry point used by `main.rs`.
+pub fn run() {
+    let specta = ipc::builder();
+
+    let app = tauri::Builder::default()
+        // Plugins initialise in registration order. single-instance MUST be
+        // first so a second process exits before any other plugin runs
+        // (SHELL-04). With its `deep-link` feature it forwards mornfold://
+        // URLs to the deep-link plugin; plain second launches focus us.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let args = StartupArgs::parse(&argv);
+            if args.deep_link.is_none() {
+                window::show_and_focus(app);
+            }
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .arg("--minimized")
+                .app_name("Mornfold")
+                .build(),
+        )
+        // VISIBLE is excluded, otherwise restoring state would show the
+        // window during a --minimized autostart (Pitfall 4, D-07).
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                .build(),
+        )
+        .plugin(log_plugin())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(prevent_default_plugin())
+        .invoke_handler(specta.invoke_handler())
+        .setup(move |app| {
+            specta.mount_events(app);
+            setup(app)
+        })
+        .on_window_event(on_window_event)
+        .build(tauri::generate_context!())
+        .expect("Mornfold başlatılamadı");
+
+    app.run(|_app, event| {
+        // Keep the tray app alive if a window is ever destroyed. An explicit
+        // `app.exit(0)` ("Çık") carries `Some(0)` and still exits.
+        if let RunEvent::ExitRequested {
+            code: None, api, ..
+        } = event
+        {
+            api.prevent_exit();
+        }
+    });
+}
+
+/// Rotating local log files only. Logs are never forwarded to the webview,
+/// so they cannot show up in DevTools (T-01-09-04). Plan 01-12 adds a
+/// redacting format.
+fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    let mut targets = vec![Target::new(TargetKind::LogDir {
+        file_name: Some("mornfold".into()),
+    })];
+    if cfg!(debug_assertions) {
+        targets.push(Target::new(TargetKind::Stdout));
+    }
+    tauri_plugin_log::Builder::new()
+        .targets(targets)
+        .rotation_strategy(RotationStrategy::KeepSome(5))
+        .max_file_size(2_000_000)
+        .level(log::LevelFilter::Info)
+        .level_for("tauri", log::LevelFilter::Warn)
+        .level_for("sqlx", log::LevelFilter::Warn)
+        .build()
+}
+
+/// Release builds block browser shortcuts (F5, Ctrl+P, context menu...).
+/// Debug builds keep reload, DevTools and the context menu.
+fn prevent_default_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    #[cfg(debug_assertions)]
+    {
+        tauri_plugin_prevent_default::debug()
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        tauri_plugin_prevent_default::init()
+    }
+}
+
+fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    let args = StartupArgs::parse(std::env::args());
+
+    // %LOCALAPPDATA%\com.mornfold.desktop: non-roaming (T-01-09-05).
+    let dir = app.path().app_local_data_dir()?;
+    std::fs::create_dir_all(&dir)?;
+    let pool = tauri::async_runtime::block_on(mornfold_core::db::open(&dir.join("mornfold.db")))?;
+
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    app.manage(AppState::new(pool, clock, args.clone()));
+
+    log::info!(
+        "Mornfold {} başlatıldı (minimized={})",
+        app.package_info().version,
+        args.minimized
+    );
+
+    if !args.minimized {
+        // Normally `ui_ready` reveals the window after the first frame (no
+        // white flash). This is only the safety net.
+        let handle = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(UI_READY_FALLBACK).await;
+            let Some(state) = handle.try_state::<AppState>() else {
+                return;
+            };
+            if !state.ui_ready.load(Ordering::SeqCst)
+                && state.show_on_ready.swap(false, Ordering::SeqCst)
+            {
+                log::warn!("arayüz hazır sinyali gelmedi; pencere yine de gösteriliyor");
+                window::show_and_focus(&handle);
+            }
+        });
+    }
+    // When minimized (autostart), never show anything (D-07).
+
+    Ok(())
+}
+
+fn on_window_event(window: &Window, event: &WindowEvent) {
+    match event {
+        // D-14: X hides the window silently; the process keeps running.
+        WindowEvent::CloseRequested { api, .. } if window.label() == window::MAIN => {
+            api.prevent_close();
+            if let Err(e) = window.hide() {
+                log::warn!("pencere gizlenemedi: {e}");
+            }
+        }
+        WindowEvent::Focused(false) if window.label() == window::MAIN => {
+            if let Some(state) = window.try_state::<AppState>() {
+                state
+                    .last_blur_ms
+                    .store(state.clock.now_ms(), Ordering::SeqCst);
+            }
+        }
+        _ => {}
+    }
+}

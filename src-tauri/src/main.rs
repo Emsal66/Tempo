@@ -1,2 +1,6 @@
-// Placeholder entry point; replaced by plan 01-09 task 2.
-fn main() {}
+// Release builds are GUI-subsystem binaries: no console window on Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+fn main() {
+    mornfold_app_lib::run()
+}
