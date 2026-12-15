@@ -31,7 +31,11 @@ fn clock() -> Arc<FakeClock> {
     FakeClock::new(1_760_000_000_000, "Europe/Istanbul")
 }
 
-async fn open_with(pool: &SqlitePool, provider: Arc<dyn KeyProvider>, clock: Arc<FakeClock>) -> Vault {
+async fn open_with(
+    pool: &SqlitePool,
+    provider: Arc<dyn KeyProvider>,
+    clock: Arc<FakeClock>,
+) -> Vault {
     let clock: Arc<dyn Clock> = clock;
     Vault::open(pool.clone(), provider, clock).await
 }
@@ -87,7 +91,10 @@ async fn vault_key_mismatch() {
     let provider = Arc::new(MemKeyProvider::new());
     {
         let vault = open_with(&pool, provider.clone(), clock()).await;
-        vault.set("test", secret(&anthropic_sample())).await.unwrap();
+        vault
+            .set("test", secret(&anthropic_sample()))
+            .await
+            .unwrap();
     }
 
     let other = Arc::new(MemKeyProvider::with_key(MasterKey::generate()));
@@ -100,7 +107,9 @@ async fn vault_key_mismatch() {
     assert_eq!(list[0].name, "test");
 
     assert!(matches!(
-        vault.set("other", secret("ornek-anahtar-1234567890a1b2")).await,
+        vault
+            .set("other", secret("ornek-anahtar-1234567890a1b2"))
+            .await,
         Err(VaultError::Locked(VaultStatus::KeyMismatch))
     ));
     assert!(matches!(
@@ -114,13 +123,20 @@ async fn vault_key_lost_never_regenerates() {
     let pool = db::open_memory().await.unwrap();
     {
         let vault = open_with(&pool, Arc::new(MemKeyProvider::new()), clock()).await;
-        vault.set("test", secret(&anthropic_sample())).await.unwrap();
+        vault
+            .set("test", secret(&anthropic_sample()))
+            .await
+            .unwrap();
     }
 
     let empty = Arc::new(MemKeyProvider::new());
     let vault = open_with(&pool, empty.clone(), clock()).await;
     assert_eq!(vault.status(), VaultStatus::KeyLost);
-    assert_eq!(empty.store_calls(), 0, "must never silently regenerate the key");
+    assert_eq!(
+        empty.store_calls(),
+        0,
+        "must never silently regenerate the key"
+    );
     assert!(empty.load().unwrap().is_none());
     assert_eq!(meta_rows(&pool).await, 1, "old KCV row is kept");
     assert_eq!(vault.list().await.unwrap().len(), 1);
@@ -161,7 +177,10 @@ async fn vault_reset_from_key_lost() {
     {
         let vault = open_with(&pool, Arc::new(MemKeyProvider::new()), clock()).await;
         vault.set("a", secret(&anthropic_sample())).await.unwrap();
-        vault.set("b", secret("ornek-anahtar-1234567890a1b2")).await.unwrap();
+        vault
+            .set("b", secret("ornek-anahtar-1234567890a1b2"))
+            .await
+            .unwrap();
     }
     let old_kcv: Vec<u8> = sqlx::query_scalar("SELECT kcv FROM vault_meta")
         .fetch_one(&pool)
@@ -184,7 +203,10 @@ async fn vault_reset_from_key_lost() {
     assert_eq!(provider.store_calls(), 1);
 
     // Usable after reset, and the new key survives a reopen.
-    vault.set("c", secret("ornek-anahtar-1234567890a1b2")).await.unwrap();
+    vault
+        .set("c", secret("ornek-anahtar-1234567890a1b2"))
+        .await
+        .unwrap();
     drop(vault);
     let vault = open_with(&pool, provider.clone(), clock()).await;
     assert_eq!(vault.status(), VaultStatus::Unlocked);
@@ -198,8 +220,14 @@ async fn vault_reset_from_key_lost() {
 async fn vault_row_swap_fails() {
     let pool = db::open_memory().await.unwrap();
     let vault = open_with(&pool, Arc::new(MemKeyProvider::new()), clock()).await;
-    vault.set("a", secret("ilk-deger-aaaaaaaaaaaa")).await.unwrap();
-    vault.set("b", secret("ikinci-deger-bbbbbbbbbbbb")).await.unwrap();
+    vault
+        .set("a", secret("ilk-deger-aaaaaaaaaaaa"))
+        .await
+        .unwrap();
+    vault
+        .set("b", secret("ikinci-deger-bbbbbbbbbbbb"))
+        .await
+        .unwrap();
 
     let read = |name: &'static str| {
         let pool = pool.clone();
@@ -225,8 +253,14 @@ async fn vault_row_swap_fails() {
             .unwrap();
     }
 
-    assert!(matches!(vault.get_for_connector("a").await, Err(VaultError::Crypto)));
-    assert!(matches!(vault.get_for_connector("b").await, Err(VaultError::Crypto)));
+    assert!(matches!(
+        vault.get_for_connector("a").await,
+        Err(VaultError::Crypto)
+    ));
+    assert!(matches!(
+        vault.get_for_connector("b").await,
+        Err(VaultError::Crypto)
+    ));
 }
 
 #[tokio::test]
@@ -235,9 +269,15 @@ async fn vault_upsert_by_name() {
     let clock = clock();
     let vault = open_with(&pool, Arc::new(MemKeyProvider::new()), clock.clone()).await;
 
-    let first = vault.set("anahtar", secret("ornek-anahtar-1234567890a1b2")).await.unwrap();
+    let first = vault
+        .set("anahtar", secret("ornek-anahtar-1234567890a1b2"))
+        .await
+        .unwrap();
     clock.advance(Duration::from_secs(60));
-    let second = vault.set("anahtar", secret(&anthropic_sample())).await.unwrap();
+    let second = vault
+        .set("anahtar", secret(&anthropic_sample()))
+        .await
+        .unwrap();
 
     assert_eq!(first.id, second.id);
     assert!(second.updated_at_ms > first.updated_at_ms);
@@ -249,7 +289,11 @@ async fn vault_upsert_by_name() {
     assert_eq!(list[0].id, first.id);
     assert_eq!(list[0].masked_hint, "sk-ant-••••a1b2");
     assert_eq!(
-        vault.get_for_connector("anahtar").await.unwrap().expose_secret(),
+        vault
+            .get_for_connector("anahtar")
+            .await
+            .unwrap()
+            .expose_secret(),
         anthropic_sample()
     );
 }
@@ -262,7 +306,10 @@ async fn vault_validation() {
 
     for bad_name in ["", "   ", &"a".repeat(65), "satır\nsonu", "sekme\tvar"] {
         assert!(
-            matches!(vault.set(bad_name, secret(ok_value)).await, Err(VaultError::InvalidName)),
+            matches!(
+                vault.set(bad_name, secret(ok_value)).await,
+                Err(VaultError::InvalidName)
+            ),
             "name {bad_name:?} should be rejected"
         );
     }
@@ -298,11 +345,17 @@ async fn vault_trims_value() {
 async fn vault_delete_and_not_found() {
     let pool = db::open_memory().await.unwrap();
     let vault = open_with(&pool, Arc::new(MemKeyProvider::new()), clock()).await;
-    let meta = vault.set("silinecek", secret("ornek-anahtar-1234567890a1b2")).await.unwrap();
+    let meta = vault
+        .set("silinecek", secret("ornek-anahtar-1234567890a1b2"))
+        .await
+        .unwrap();
 
     vault.delete(&meta.id).await.unwrap();
     assert!(vault.list().await.unwrap().is_empty());
-    assert!(matches!(vault.delete(&meta.id).await, Err(VaultError::NotFound)));
+    assert!(matches!(
+        vault.delete(&meta.id).await,
+        Err(VaultError::NotFound)
+    ));
     assert!(matches!(
         vault.get_for_connector("silinecek").await,
         Err(VaultError::NotFound)

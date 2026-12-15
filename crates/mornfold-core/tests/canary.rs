@@ -35,7 +35,9 @@ impl Write for Capture {
 }
 
 fn contains(haystack: &[u8], needle: &str) -> bool {
-    haystack.windows(needle.len()).any(|w| w == needle.as_bytes())
+    haystack
+        .windows(needle.len())
+        .any(|w| w == needle.as_bytes())
 }
 
 fn assert_file_clean(path: &Path) {
@@ -85,7 +87,10 @@ fn canary_no_plaintext() {
         let clock: Arc<dyn Clock> = FakeClock::new(1_760_000_000_000, "UTC");
         let vault = Vault::open(pool.clone(), provider, clock).await;
 
-        let first = vault.set("canary", SecretString::from(canary())).await.unwrap();
+        let first = vault
+            .set("canary", SecretString::from(canary()))
+            .await
+            .unwrap();
         assert_meta_clean(&first);
         let updated = vault
             .set("canary", SecretString::from(format!(" {}-v2\n", canary())))
@@ -105,9 +110,18 @@ fn canary_no_plaintext() {
 
         // Invalid calls carrying the canary: errors never echo the value.
         let errors = [
-            vault.set("", SecretString::from(canary())).await.unwrap_err(),
-            vault.set("bad\nname", SecretString::from(canary())).await.unwrap_err(),
-            vault.set(&"a".repeat(65), SecretString::from(canary())).await.unwrap_err(),
+            vault
+                .set("", SecretString::from(canary()))
+                .await
+                .unwrap_err(),
+            vault
+                .set("bad\nname", SecretString::from(canary()))
+                .await
+                .unwrap_err(),
+            vault
+                .set(&"a".repeat(65), SecretString::from(canary()))
+                .await
+                .unwrap_err(),
             vault
                 .set("big", SecretString::from(canary().repeat(400)))
                 .await
