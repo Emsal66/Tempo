@@ -32,6 +32,14 @@ const defaults: Record<string, IpcHandler> = {
     unread: 0,
     recentRuns: [],
   }),
+  sound_settings_get: () => ({
+    enabled: true,
+    strategy: "toastAudio",
+    perSource: {},
+    mutedUntilMs: null,
+  }),
+  notifications_mark_all_read: () => 0,
+  notify_test: () => "test",
   "plugin:window|is_maximized": () => false,
 };
 
