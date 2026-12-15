@@ -18,11 +18,14 @@ const SECTIONS: { key: SettingsSection; Component: ComponentType }[] = [
 export function SettingsPage() {
   const { t } = useTranslation();
   const section = useNav((state) => state.section);
+  // Changes on every goTo, so a second toast click for the same section scrolls again.
+  const seq = useNav((state) => state.seq);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: seq only re-triggers the scroll.
   useEffect(() => {
     if (!section) return;
     document.getElementById(section)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [section]);
+  }, [section, seq]);
 
   return (
     <div className="flex flex-col gap-6">

@@ -213,9 +213,15 @@ describe("toast navigation", () => {
 
   it("navigate_pending_on_ready: a cold start into Bildirimler also refetches the sound settings", async () => {
     let muted = false;
+    let release: () => void = () => {};
+    const replied = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     setupIpc({
       sound_settings_get: () => sound({ mutedUntilMs: muted ? Date.now() + HOUR : null }),
-      ui_ready: () => {
+      // The shell answers only once the probe has loaded, so the invalidation is what refetches.
+      ui_ready: async () => {
+        await replied;
         muted = true;
         return { route: "settings", section: "notifications" };
       },
@@ -226,8 +232,12 @@ describe("toast navigation", () => {
         <App />
       </>,
     );
+    expect(await screen.findByText("probe:unmuted")).toBeTruthy();
+    expect(callsOf("sound_settings_get")).toHaveLength(1);
 
+    release();
     expect(await screen.findByText("probe:muted")).toBeTruthy();
-    await waitFor(() => expect(callsOf("sound_settings_get").length).toBeGreaterThanOrEqual(2));
+    expect(callsOf("sound_settings_get").length).toBeGreaterThanOrEqual(2);
+    expect(useNav.getState()).toMatchObject({ page: "settings", section: "notifications" });
   });
 });
