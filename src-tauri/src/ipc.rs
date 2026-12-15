@@ -37,7 +37,10 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::notify::sound_unmute,
             commands::notify::notifications_mark_all_read,
         ])
-        .events(tauri_specta::collect_events![events::StatusChanged])
+        .events(tauri_specta::collect_events![
+            events::StatusChanged,
+            events::Navigate
+        ])
         // Timestamps are i64 epoch milliseconds (< 2^53), so a JS number is
         // exact. specta-typescript 0.0.12 has no BigIntExportBehavior; this
         // builder flag is its replacement.

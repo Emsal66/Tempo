@@ -10,9 +10,14 @@ export const commands = {
 	appInfo: () => __TAURI_INVOKE<AppInfo>("app_info"),
 	/**
 	 *  Called by the UI once its first frame is rendered. Reveals the window
-	 *  exactly once, unless the app was started `--minimized` (D-07).
+	 *  exactly once, unless the app was started `--minimized` (D-07), and
+	 *  returns (and clears) a navigation requested by a toast before the UI
+	 *  was ready (cold start from a toast click).
 	 */
-	uiReady: () => typedError<null, AppError>(__TAURI_INVOKE("ui_ready")),
+	uiReady: () => typedError<{
+	route: Route,
+	section: string | null,
+} | null, AppError>(__TAURI_INVOKE("ui_ready")),
 	/**  Whether Mornfold starts at Windows sign-in. */
 	autostartGet: () => typedError<boolean, AppError>(__TAURI_INVOKE("autostart_get")),
 	/**
@@ -68,6 +73,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	navigate: makeEvent<Navigate>("navigate"),
 	statusChanged: makeEvent<StatusChanged>("status-changed"),
 };
 
@@ -119,6 +125,16 @@ export type JobRunView = {
 /**  Providers whose keys can be tested. */
 export type KnownProvider = "anthropic" | "gemini" | "openRouter" | "openAi" | "gitHub" | "slack";
 
+/**
+ *  Asks the UI to open a route (and optionally a Settings section, e.g.
+ *  `"notifications"` or `"updates"`) after a toast or `mornfold://` link
+ *  was activated. On a cold start it is returned by `ui_ready` instead.
+ */
+export type Navigate = {
+	route: Route,
+	section: string | null,
+};
+
 /**  How long the user paused background work (D-13). */
 export type PauseChoice = "OneHour" | "UntilTomorrow" | "Indefinite";
 
@@ -128,6 +144,9 @@ export type PauseState = {
 	sinceMs: number,
 	untilMs: number | null,
 };
+
+/**  In-app destination opened by a toast or deep link. */
+export type Route = "home" | "status" | "settings";
 
 /**  Outcome of a single scheduler job run. */
 export type RunStatus = "Running" | "Ok" | "Failed" | "TimedOut";

@@ -13,6 +13,8 @@ use mornfold_core::state::UpdateState;
 use mornfold_core::vault::{ProviderTester, Vault};
 use tokio::sync::{mpsc, watch};
 
+use crate::events::Navigate;
+
 /// Process-wide shell state.
 pub struct AppState {
     /// The app database (WAL, migrated at startup).
@@ -52,6 +54,10 @@ pub struct AppState {
     /// Until this wall-clock ms a health `Error` is reported as `Ok`, so a
     /// wake from sleep never flashes the red state (0 = no grace).
     pub health_grace_until_ms: AtomicI64,
+    /// Navigation requested by a toast before the UI was ready (cold
+    /// start); `ui_ready` returns and clears it. Guarded together with the
+    /// `ui_ready` flag so a request is never lost between the two.
+    pub pending_nav: Mutex<Option<Navigate>>,
 }
 
 /// Background-runtime pieces created in `setup` before the state exists.
@@ -91,6 +97,7 @@ impl AppState {
             power_reg: Mutex::new(None),
             last_snapshot_ms: AtomicI64::new(started_ms),
             health_grace_until_ms: AtomicI64::new(0),
+            pending_nav: Mutex::new(None),
         }
     }
 }

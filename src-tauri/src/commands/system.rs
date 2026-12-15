@@ -10,7 +10,8 @@ use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_opener::OpenerExt as _;
 
 use crate::error::AppError;
-use crate::state::AppState;
+use crate::events::Navigate;
+use crate::state::{AppState, lock};
 use crate::window;
 
 /// Static facts about the running build.
@@ -37,15 +38,23 @@ pub fn app_info(app: AppHandle) -> AppInfo {
 }
 
 /// Called by the UI once its first frame is rendered. Reveals the window
-/// exactly once, unless the app was started `--minimized` (D-07).
+/// exactly once, unless the app was started `--minimized` (D-07), and
+/// returns (and clears) a navigation requested by a toast before the UI
+/// was ready (cold start from a toast click).
 #[tauri::command]
 #[specta::specta]
-pub fn ui_ready(app: AppHandle, state: State<'_, AppState>) -> Result<(), AppError> {
-    state.ui_ready.store(true, Ordering::SeqCst);
+pub fn ui_ready(app: AppHandle, state: State<'_, AppState>) -> Result<Option<Navigate>, AppError> {
+    let pending = {
+        // Same lock as `deeplink::navigate`: a request is either stored
+        // before the flag flips (and returned here) or emitted after it.
+        let mut slot = lock(&state.pending_nav);
+        state.ui_ready.store(true, Ordering::SeqCst);
+        slot.take()
+    };
     if state.show_on_ready.swap(false, Ordering::SeqCst) {
         window::show_and_focus(&app);
     }
-    Ok(())
+    Ok(pending)
 }
 
 /// Whether Mornfold starts at Windows sign-in.

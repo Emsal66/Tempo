@@ -34,6 +34,7 @@ fn export_bindings() {
         "soundSettingsSet",
         "soundUnmute",
         "notificationsMarkAllRead",
+        "navigate",
     ] {
         assert!(generated.contains(name), "bindings.ts is missing {name}");
     }

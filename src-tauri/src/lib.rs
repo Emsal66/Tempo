@@ -5,6 +5,7 @@
 //! Later shell plans extend `run`/`setup` (toasts 01-14, updater 01-16).
 
 pub mod commands;
+pub mod deeplink;
 pub mod error;
 pub mod events;
 pub mod ipc;
@@ -25,6 +26,7 @@ use std::time::Duration;
 use mornfold_core::clock::{Clock, SystemClock};
 use mornfold_core::startup::StartupArgs;
 use tauri::{App, Manager, RunEvent, Window, WindowEvent};
+use tauri_plugin_deep_link::DeepLinkExt as _;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 use tauri_plugin_window_state::StateFlags;
 
@@ -167,6 +169,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     }
     let handles = runtime::start(app.handle(), scheduler, runtime_inputs);
     app.manage(handles);
+    init_deep_links(app, &args);
 
     log::info!(
         "Mornfold {} başlatıldı (minimized={})",
@@ -194,6 +197,40 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     // When minimized (autostart), never show anything (D-07).
 
     Ok(())
+}
+
+/// Routes `mornfold://` activations (toast clicks) through `deeplink`.
+///
+/// Warm: the plugin's open-url event, which also receives URLs forwarded by
+/// a second instance (single-instance `deep-link` feature). Cold: the URL
+/// this process was launched with. A toast launch is not `--minimized`, so
+/// the window shows once the UI is ready (`pending_nav`).
+fn init_deep_links(app: &App, args: &StartupArgs) {
+    // Dev builds are not installed, so nothing registered the scheme; point
+    // it at this executable. Installed builds are registered by NSIS.
+    #[cfg(all(windows, debug_assertions))]
+    if let Err(e) = app.deep_link().register_all() {
+        log::warn!("mornfold şeması kaydedilemedi: {e}");
+    }
+
+    let handle = app.handle().clone();
+    app.deep_link().on_open_url(move |event| {
+        for url in event.urls() {
+            deeplink::spawn_handle(&handle, url.to_string());
+        }
+    });
+
+    let cold = match app.deep_link().get_current() {
+        Ok(urls) => urls.and_then(|urls| urls.into_iter().next().map(|u| u.to_string())),
+        Err(e) => {
+            log::warn!("başlangıç bağlantısı okunamadı: {e}");
+            None
+        }
+    }
+    .or_else(|| args.deep_link.clone());
+    if let Some(url) = cold {
+        deeplink::spawn_handle(app.handle(), url);
+    }
 }
 
 fn on_window_event(window: &Window, event: &WindowEvent) {
