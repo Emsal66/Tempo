@@ -52,7 +52,12 @@ fn startup_args_only_first_deep_link() {
 
 #[test]
 fn startup_args_rejects_other_schemes_and_case_variants() {
-    let args = StartupArgs::parse(["x", "https://evil.example/", "MORNFOLD://open", "--MINIMIZED"]);
+    let args = StartupArgs::parse([
+        "x",
+        "https://evil.example/",
+        "MORNFOLD://open",
+        "--MINIMIZED",
+    ]);
     assert_eq!(args, StartupArgs::default());
 }
 

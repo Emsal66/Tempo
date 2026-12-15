@@ -1,0 +1,69 @@
+[package]
+name = "mornfold-app"
+# Version source of truth for the whole app (ADR 0001): the bundle, the
+# updater and the release tag check all read this value.
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+default-run = "mornfold-app"
+description = "Mornfold desktop shell: windows, tray, plugins and typed IPC over mornfold-core."
+
+[lib]
+name = "mornfold_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+# tauri-build 2.7.x pairs with tauri 2.12.x.
+tauri-build = { version = "~2.7.3", features = [] }
+
+# Every Phase 1 shell dependency is declared here up front so the later shell
+# plans (01-12 vault, 01-13 tray, 01-14 toasts, 01-16 updater) only extend the
+# code. Forbidden here (CLAUDE.md "What NOT to Use"): frontend SQL/store/http
+# plugins, the master-password vault plugin, the notification plugins, a second SQLite
+# binding and the all-in-one keyring crate.
+[dependencies]
+mornfold-core = { path = "../crates/mornfold-core" }
+# `~2.12.4` keeps the crate on the same minor as @tauri-apps/api 2.12.4 and
+# the CLI 2.12.3 (Pitfall 11); a plain "2.12.4" would resolve to 2.13.
+# No `tracing` feature: it instruments IPC payloads (Pitfall 9).
+tauri = { version = "~2.12.4", features = ["tray-icon", "image-png", "specta"] }
+tauri-plugin-single-instance = { version = "2.5.4", features = ["deep-link"] }
+tauri-plugin-deep-link = "2.6.2"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-updater = "2.14.0"
+tauri-plugin-window-state = "2.5.0"
+tauri-plugin-log = "2.10.1"
+tauri-plugin-opener = "2.7.2"
+tauri-plugin-prevent-default = "6.0.1"
+tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.25", features = ["derive"] }
+specta-typescript = "0.0.12"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tokio = { version = "1.53", features = ["rt-multi-thread", "macros", "sync", "time"] }
+sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "sqlite-bundled", "migrate", "macros"] }
+tracing = { version = "0.1.44", features = ["log"] }
+log = "0.4"
+thiserror = "2.0.21"
+anyhow = "1.0.104"
+jiff = "0.2.38"
+secrecy = "0.10.3"
+keyring-core = "1.0.1"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Win32_System_Power",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_Media_Audio",
+    "Win32_System_Com",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_Foundation",
+] }
+windows-native-keyring-store = "1.1.0"
+windows-registry = "0.100.0"

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/mornfold-core"]
+members = ["crates/mornfold-core", "src-tauri"]
 resolver = "3"
 
 [workspace.package]
