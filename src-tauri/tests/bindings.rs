@@ -24,6 +24,11 @@ fn export_bindings() {
         "secretsTestSaved",
         "vaultStatus",
         "vaultReset",
+        "statusGet",
+        "pauseSet",
+        "pauseResume",
+        "statusChanged",
+        "recentRuns",
     ] {
         assert!(generated.contains(name), "bindings.ts is missing {name}");
     }

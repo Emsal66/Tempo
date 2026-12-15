@@ -2,15 +2,18 @@
 //!
 //! A thin layer over `mornfold-core`: plugin wiring, window lifecycle and
 //! typed IPC. Business logic lives in core so it builds and tests on Linux.
-//! Later shell plans extend `run`/`setup` (vault 01-12, tray 01-13, toasts
-//! 01-14, updater 01-16).
+//! Later shell plans extend `run`/`setup` (toasts 01-14, updater 01-16).
 
 pub mod commands;
 pub mod error;
+pub mod events;
 pub mod ipc;
 pub mod logging;
+pub mod runtime;
 pub mod state;
+pub mod status;
 pub mod vault_rt;
+pub mod win;
 pub mod window;
 
 use std::sync::Arc;
@@ -70,15 +73,16 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Mornfold başlatılamadı");
 
-    app.run(|_app, event| {
+    app.run(|app, event| match event {
         // Keep the tray app alive if a window is ever destroyed. An explicit
         // `app.exit(0)` ("Çık") carries `Some(0)` and still exits.
-        if let RunEvent::ExitRequested {
+        RunEvent::ExitRequested {
             code: None, api, ..
-        } = event
-        {
-            api.prevent_exit();
-        }
+        } => api.prevent_exit(),
+        // Stop the scheduler and checkpoint the DB (bounded, never blocking
+        // on a runtime thread: T-01-13-06).
+        RunEvent::Exit => runtime::shutdown_blocking(app),
+        _ => {}
     });
 }
 
@@ -140,7 +144,22 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     // problem shows up as a vault status banner in the UI.
     let (vault, tester) =
         tauri::async_runtime::block_on(vault_rt::init(app.handle(), pool.clone(), clock.clone()));
-    app.manage(AppState::new(pool, clock, args.clone(), vault, tester));
+
+    // SHELL-06: the scheduler lives in this process. `awake_since_ms` starts
+    // at process start (AppState::new), so startup never reports a stale
+    // heartbeat as an error.
+    let scheduler = Arc::new(runtime::build_scheduler(pool.clone(), clock.clone()));
+    let (runtime_parts, runtime_inputs) = runtime::channels(scheduler.clone());
+    app.manage(AppState::new(
+        pool,
+        clock,
+        args.clone(),
+        vault,
+        tester,
+        runtime_parts,
+    ));
+    let handles = runtime::start(app.handle(), scheduler, runtime_inputs);
+    app.manage(handles);
 
     log::info!(
         "Mornfold {} başlatıldı (minimized={})",
