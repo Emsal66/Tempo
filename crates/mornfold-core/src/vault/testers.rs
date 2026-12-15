@@ -183,7 +183,9 @@ fn validate_endpoint(raw: &str) -> Result<(), CoreError> {
 
 /// Tests keys against provider auth endpoints. Holds one HTTP client.
 pub struct ProviderTester {
-    client: Client,
+    /// `None` only for [`ProviderTester::unavailable`]: every recognised key
+    /// then reports `Unreachable` without any network call.
+    client: Option<Client>,
     endpoints: ProviderEndpoints,
 }
 
@@ -202,9 +204,21 @@ impl ProviderTester {
             .build()
             .map_err(|_| CoreError::Invalid("HTTP istemcisi oluşturulamadı".to_string()))?;
         Ok(ProviderTester {
-            client,
+            client: Some(client),
             endpoints: ProviderEndpoints::production(),
         })
+    }
+
+    /// A tester without an HTTP client, used by the shell when
+    /// [`Self::new`] fails (TLS backend could not initialise). Unknown keys
+    /// still report `NotTestable`; recognised keys report
+    /// `Unreachable { http_status: None }`. Nothing is ever sent, and there
+    /// is never a fallback to an HTTP path outside core.
+    pub fn unavailable() -> ProviderTester {
+        ProviderTester {
+            client: None,
+            endpoints: ProviderEndpoints::production(),
+        }
     }
 
     /// Test-only (wiremock). Every endpoint must be `https://` or a loopback
@@ -231,7 +245,10 @@ impl ProviderTester {
             .no_proxy()
             .build()
             .map_err(|_| CoreError::Invalid("HTTP istemcisi oluşturulamadı".to_string()))?;
-        Ok(ProviderTester { client, endpoints })
+        Ok(ProviderTester {
+            client: Some(client),
+            endpoints,
+        })
     }
 
     fn client_builder(timeout: Duration) -> reqwest::ClientBuilder {
@@ -250,8 +267,15 @@ impl ProviderTester {
             tracing::debug!("anahtar sağlayıcısı tanınmadı; test atlandı");
             return SecretTestResult::NotTestable;
         };
+        let Some(client) = self.client.as_ref() else {
+            tracing::debug!(provider = ?provider, "anahtar testi: HTTP istemcisi yok");
+            return SecretTestResult::Unreachable {
+                provider,
+                http_status: None,
+            };
+        };
 
-        let Some(request) = self.request(provider, &value) else {
+        let Some(request) = Self::request(client, &self.endpoints, provider, &value) else {
             // Unreachable in practice: detect_provider only accepts
             // header-safe ASCII.
             return SecretTestResult::Invalid { provider };
@@ -312,37 +336,37 @@ impl ProviderTester {
     }
 
     /// Builds the provider request. The key is read only here.
-    fn request(&self, provider: KnownProvider, value: &SecretString) -> Option<RequestBuilder> {
+    fn request(
+        client: &Client,
+        endpoints: &ProviderEndpoints,
+        provider: KnownProvider,
+        value: &SecretString,
+    ) -> Option<RequestBuilder> {
         let key = value.expose_secret();
-        let base = self.endpoints.base(provider);
+        let base = endpoints.base(provider);
         let bearer = || {
             let text = Zeroizing::new(format!("Bearer {key}"));
             sensitive(&text)
         };
 
         let req = match provider {
-            KnownProvider::Anthropic => self
-                .client
+            KnownProvider::Anthropic => client
                 .get(format!("{base}/v1/models"))
                 .header(HeaderName::from_static("x-api-key"), sensitive(key)?)
                 .header(
                     HeaderName::from_static("anthropic-version"),
                     HeaderValue::from_static(ANTHROPIC_VERSION),
                 ),
-            KnownProvider::OpenAi => self
-                .client
+            KnownProvider::OpenAi => client
                 .get(format!("{base}/v1/models"))
                 .header(reqwest::header::AUTHORIZATION, bearer()?),
-            KnownProvider::Gemini => self
-                .client
+            KnownProvider::Gemini => client
                 .get(format!("{base}/v1beta/models"))
                 .header(HeaderName::from_static("x-goog-api-key"), sensitive(key)?),
-            KnownProvider::OpenRouter => self
-                .client
+            KnownProvider::OpenRouter => client
                 .get(format!("{base}/api/v1/key"))
                 .header(reqwest::header::AUTHORIZATION, bearer()?),
-            KnownProvider::GitHub => self
-                .client
+            KnownProvider::GitHub => client
                 .get(format!("{base}/user"))
                 .header(reqwest::header::AUTHORIZATION, bearer()?)
                 .header(
@@ -353,8 +377,7 @@ impl ProviderTester {
                     HeaderName::from_static("x-github-api-version"),
                     HeaderValue::from_static(GITHUB_API_VERSION),
                 ),
-            KnownProvider::Slack => self
-                .client
+            KnownProvider::Slack => client
                 .post(format!("{base}/api/auth.test"))
                 .header(reqwest::header::AUTHORIZATION, bearer()?),
         };

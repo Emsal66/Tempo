@@ -23,7 +23,11 @@ fn logging_redacts_known_keys() {
 
 #[test]
 fn logging_redacts_authorization() {
-    let line = format_line(log::Level::Warn, "http", "Authorization: Bearer abc.def.ghi");
+    let line = format_line(
+        log::Level::Warn,
+        "http",
+        "Authorization: Bearer abc.def.ghi",
+    );
     assert!(!line.contains("abc.def.ghi"), "leaked: {line}");
 
     let line = format_line(

@@ -8,7 +8,9 @@
 pub mod commands;
 pub mod error;
 pub mod ipc;
+pub mod logging;
 pub mod state;
+pub mod vault_rt;
 pub mod window;
 
 use std::sync::Arc;
@@ -81,8 +83,9 @@ pub fn run() {
 }
 
 /// Rotating local log files only. Logs are never forwarded to the webview,
-/// so they cannot show up in DevTools (T-01-09-04). Plan 01-12 adds a
-/// redacting format.
+/// so they cannot show up in DevTools (T-01-09-04). Every record goes
+/// through the redacting `logging::format_line` (Pitfall 9), and HTTP
+/// internals are capped at Warn so request details are never logged.
 fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     let mut targets = vec![Target::new(TargetKind::LogDir {
         file_name: Some("mornfold".into()),
@@ -97,6 +100,17 @@ fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .level(log::LevelFilter::Info)
         .level_for("tauri", log::LevelFilter::Warn)
         .level_for("sqlx", log::LevelFilter::Warn)
+        .level_for("reqwest", log::LevelFilter::Warn)
+        .level_for("hyper", log::LevelFilter::Warn)
+        .level_for("hyper_util", log::LevelFilter::Warn)
+        .level_for("rustls", log::LevelFilter::Warn)
+        .format(|out, message, record| {
+            out.finish(format_args!(
+                "{}{}",
+                logging::timestamp(),
+                logging::format_line(record.level(), record.target(), &message.to_string())
+            ))
+        })
         .build()
 }
 
@@ -122,7 +136,11 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let pool = tauri::async_runtime::block_on(mornfold_core::db::open(&dir.join("mornfold.db")))?;
 
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    app.manage(AppState::new(pool, clock, args.clone()));
+    // D-18: master key in Credential Manager (Windows); never fails, a
+    // problem shows up as a vault status banner in the UI.
+    let (vault, tester) =
+        tauri::async_runtime::block_on(vault_rt::init(app.handle(), pool.clone(), clock.clone()));
+    app.manage(AppState::new(pool, clock, args.clone(), vault, tester));
 
     log::info!(
         "Mornfold {} başlatıldı (minimized={})",

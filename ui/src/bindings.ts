@@ -21,6 +21,23 @@ export const commands = {
 	autostartSet: (enabled: boolean) => typedError<boolean, AppError>(__TAURI_INVOKE("autostart_set", { enabled })),
 	/**  Opens the local log folder in the system file manager. */
 	openLogDir: () => typedError<null, AppError>(__TAURI_INVOKE("open_log_dir")),
+	/**  Lists stored secrets as metadata only (name + masked hint). */
+	secretsList: () => typedError<SecretMeta[], AppError>(__TAURI_INVOKE("secrets_list")),
+	/**  Stores (or replaces, by name) a secret and returns its metadata. */
+	secretsSet: (name: string, value: string) => typedError<SecretMeta, AppError>(__TAURI_INVOKE("secrets_set", { name, value })),
+	/**  Deletes a secret by id (D-16: no extra verification). */
+	secretsDelete: (id: string) => typedError<null, AppError>(__TAURI_INVOKE("secrets_delete", { id })),
+	/**  Tests an entered (unsaved) key against its provider in core (D-17). */
+	secretsTest: (value: string) => typedError<SecretTestResult, AppError>(__TAURI_INVOKE("secrets_test", { value })),
+	/**  Tests a saved key in core and returns only the result (D-17 "Test et"). */
+	secretsTestSaved: (id: string) => typedError<SecretTestResult, AppError>(__TAURI_INVOKE("secrets_test_saved", { id })),
+	/**  Current vault status (Unlocked / KeyLost / KeyMismatch / Unavailable). */
+	vaultStatus: () => typedError<VaultStatus, AppError>(__TAURI_INVOKE("vault_status")),
+	/**
+	 *  Wipes every secret and creates a new master key. The UI calls this only
+	 *  after the user confirmed "Kasayı sıfırla".
+	 */
+	vaultReset: () => typedError<VaultStatus, AppError>(__TAURI_INVOKE("vault_reset")),
 };
 
 /* Types */
@@ -52,6 +69,34 @@ export type AppInfo = {
 	/**  True for debug builds. */
 	debug: boolean,
 };
+
+/**  Providers whose keys can be tested. */
+export type KnownProvider = "anthropic" | "gemini" | "openRouter" | "openAi" | "gitHub" | "slack";
+
+/**  Non-secret metadata of a stored secret (what the UI may see). */
+export type SecretMeta = {
+	id: string,
+	name: string,
+	maskedHint: string,
+	updatedAtMs: number,
+};
+
+/**  Outcome of a key test. Deliberately carries no free text. */
+export type SecretTestResult = 
+/**  The provider was not recognised; nothing was sent. */
+{ kind: "NotTestable" } | 
+/**  The provider accepted the key. */
+{ kind: "Valid"; provider: KnownProvider } | 
+/**  The provider rejected the key. */
+{ kind: "Invalid"; provider: KnownProvider } | 
+/**
+ *  The provider could not give a verdict (network, timeout, rate limit,
+ *  server error, unexpected status).
+ */
+{ kind: "Unreachable"; provider: KnownProvider; httpStatus: number | null };
+
+/**  Vault (secret store) availability. */
+export type VaultStatus = "Unlocked" | "KeyLost" | "KeyMismatch" | "Unavailable";
 
 /* Tauri Specta runtime */
 async function typedError<T, E>(result: Promise<T>): Promise<{ status: "ok"; data: T } | { status: "error"; error: E }> {

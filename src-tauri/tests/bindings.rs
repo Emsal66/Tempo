@@ -17,6 +17,13 @@ fn export_bindings() {
         "autostartGet",
         "autostartSet",
         "openLogDir",
+        "secretsList",
+        "secretsSet",
+        "secretsDelete",
+        "secretsTest",
+        "secretsTestSaved",
+        "vaultStatus",
+        "vaultReset",
     ] {
         assert!(generated.contains(name), "bindings.ts is missing {name}");
     }

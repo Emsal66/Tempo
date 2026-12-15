@@ -21,6 +21,13 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::system::autostart_get,
             commands::system::autostart_set,
             commands::system::open_log_dir,
+            commands::secrets::secrets_list,
+            commands::secrets::secrets_set,
+            commands::secrets::secrets_delete,
+            commands::secrets::secrets_test,
+            commands::secrets::secrets_test_saved,
+            commands::secrets::vault_status,
+            commands::secrets::vault_reset,
         ])
         .events(tauri_specta::collect_events![])
         // Timestamps are i64 epoch milliseconds (< 2^53), so a JS number is

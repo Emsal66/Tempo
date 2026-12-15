@@ -654,3 +654,21 @@ async fn vault_test_saved() {
         Err(VaultError::Locked(VaultStatus::KeyMismatch))
     ));
 }
+
+#[tokio::test]
+async fn testers_unavailable_never_sends() {
+    let tester = ProviderTester::unavailable();
+    assert_eq!(
+        tester.test(&SecretString::from(UNKNOWN)).await,
+        SecretTestResult::NotTestable
+    );
+    assert_eq!(
+        tester
+            .test(&SecretString::from(anthropic_key().as_str()))
+            .await,
+        SecretTestResult::Unreachable {
+            provider: KnownProvider::Anthropic,
+            http_status: None,
+        }
+    );
+}
