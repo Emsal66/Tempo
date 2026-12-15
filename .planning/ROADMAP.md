@@ -70,7 +70,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 01-14-PLAN.md — WinRT toasts with buttons and sound, mornfold:// activation (warm/cold), unread clearing
+- [x] 01-14-PLAN.md — WinRT toasts with buttons and sound, mornfold:// activation (warm/cold), unread clearing
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -211,7 +211,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Windows Kabuğu ve Platform Altyapısı | 12/19 | In Progress|  |
+| 1. Windows Kabuğu ve Platform Altyapısı | 13/19 | In Progress|  |
 | 2. Tasarım Sistemi ve Kart Kütüphanesi | 0/TBD | Not started | - |
 | 3. Bağlantı Altyapısı, Bildirim Hattı ve API Kartları | 0/TBD | Not started | - |
 | 4. Google Bağlayıcısı ve Günün Özeti Ana Ekranı | 0/TBD | Not started | - |
