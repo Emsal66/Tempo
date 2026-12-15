@@ -5,11 +5,7 @@ use mornfold_core::i18n::{Catalog, SHELL_KEYS};
 #[test]
 fn i18n_shell_keys_exist() {
     let cat = Catalog::turkish();
-    let missing: Vec<&str> = SHELL_KEYS
-        .iter()
-        .copied()
-        .filter(|k| !cat.has(k))
-        .collect();
+    let missing: Vec<&str> = SHELL_KEYS.iter().copied().filter(|k| !cat.has(k)).collect();
     assert!(missing.is_empty(), "keys missing from tr.json: {missing:?}");
 }
 

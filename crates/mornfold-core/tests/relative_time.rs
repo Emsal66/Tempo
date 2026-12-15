@@ -30,7 +30,10 @@ fn relative_time_labels() {
     let now = clock.now_ms();
 
     assert_eq!(last_check_label(None, now, cat), "son kontrol: henüz yok");
-    assert_eq!(last_check_label(Some(now), now, cat), "son kontrol: az önce");
+    assert_eq!(
+        last_check_label(Some(now), now, cat),
+        "son kontrol: az önce"
+    );
     assert_eq!(
         last_check_label(Some(now - 59 * SEC), now, cat),
         "son kontrol: az önce"
