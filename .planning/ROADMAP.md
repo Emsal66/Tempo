@@ -57,12 +57,12 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 01-10-PLAN.md — CI: Linux suite + Windows build/test/startup smoke/NSIS artifact + ci-wait.sh gate, driven to green
+- [x] 01-10-PLAN.md — CI: Linux suite + Windows build/test/startup smoke/NSIS artifact + ci-wait.sh gate, driven to green
 - [x] 01-11-PLAN.md — UI window skeleton: title bar, Durum/Ayarlar, Genel (autostart, logs)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 01-12-PLAN.md — Vault in the shell: Credential Manager store, write-only secrets IPC (test-before-save, secrets_test_saved), log redaction, Anahtarlar UI
+- [x] 01-12-PLAN.md — Vault in the shell: Credential Manager store, write-only secrets IPC (test-before-save, secrets_test_saved), log redaction, Anahtarlar UI
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -211,7 +211,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Windows Kabuğu ve Platform Altyapısı | 9/19 | In Progress|  |
+| 1. Windows Kabuğu ve Platform Altyapısı | 11/19 | In Progress|  |
 | 2. Tasarım Sistemi ve Kart Kütüphanesi | 0/TBD | Not started | - |
 | 3. Bağlantı Altyapısı, Bildirim Hattı ve API Kartları | 0/TBD | Not started | - |
 | 4. Google Bağlayıcısı ve Günün Özeti Ana Ekranı | 0/TBD | Not started | - |
