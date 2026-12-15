@@ -13,9 +13,10 @@
 #   3  uncommitted changes to tracked files (the gate only tests a commit)
 #   4  push rejected (remote branch moved; integrate it first)
 #
-# Only the check-runs and annotations endpoints are used: the `/actions/*`
-# endpoints are blocked by the container proxy. The script prints check-run
-# names, states, summaries and annotations only; never tokens or env vars.
+# Polling uses only the check-runs endpoint. On failure the script prints the
+# check-run summary and annotations, then (best effort, skipped silently if
+# the proxy refuses `/actions/*`) the failed step names and an error excerpt
+# of the job log. It never prints tokens or env vars.
 set -euo pipefail
 
 REPO="${CI_WAIT_REPO:-Emsal66/Tempo}"
@@ -88,6 +89,24 @@ report_failure() { # report_failure <id> <name> <conclusion>
   echo "---- annotations ----" >&2
   gh api "repos/$REPO/check-runs/$id/annotations?per_page=100" \
     --jq '.[] | "\(.path):\(.start_line) [\(.annotation_level)] \(.title // "")\n  \(.message)"' >&2 || true
+  # Best effort: an Actions check-run id is also its job id. The annotation
+  # alone is usually just "Process completed with exit code 1", so print the
+  # failed step names and an error excerpt of the job log when the endpoints
+  # are reachable (CI holds no secrets, and GitHub masks registered ones).
+  local steps logtxt
+  if steps="$(gh api "repos/$REPO/actions/jobs/$id" \
+    --jq '.steps[] | select(.conclusion == "failure") | "failed step: \(.name)"' 2>/dev/null)"; then
+    if [ -n "$steps" ]; then
+      printf '%s\n' "$steps" >&2
+    fi
+    if logtxt="$(gh api "repos/$REPO/actions/jobs/$id/logs" 2>/dev/null)"; then
+      echo "---- job log excerpt (errors) ----" >&2
+      printf '%s\n' "$logtxt" |
+        sed -E 's/^[0-9]{4}-[0-9T:.-]+Z //; s/\x1b\[[0-9;]*m//g' |
+        grep -E -B 8 -A 4 'error(\[E[0-9]+\])?:|##\[error\]|panicked|FAILED|STATUS_' |
+        tail -n 80 >&2 || true
+    fi
+  fi
 }
 
 deadline=$(($(date +%s) + WAIT_MINUTES * 60))
